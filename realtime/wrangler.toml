@@ -1,0 +1,15 @@
+name = "chessly-realtime"
+main = "src/index.js"
+compatibility_date = "2026-12-15"
+
+[[durable_objects.bindings]]
+name = "GAME_ROOMS"
+class_name = "GameRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameRoom"]
+
+[[kv_namespaces]]
+binding = "GAMES"
+id = "5a73c4fca6b143f0a6e8b29dc270f337"

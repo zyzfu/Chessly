@@ -1,0 +1,7 @@
+{
+  "name": "chessly-realtime",
+  "private": true,
+  "type": "module",
+  "dependencies": { "chess.js": "^1.4.0" },
+  "devDependencies": { "wrangler": "^4.0.0" }
+}
