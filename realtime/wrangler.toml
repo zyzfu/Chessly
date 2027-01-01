@@ -13,3 +13,10 @@ new_sqlite_classes = ["GameRoom"]
 [[kv_namespaces]]
 binding = "GAMES"
 id = "5a73c4fca6b143f0a6e8b29dc270f337"
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
