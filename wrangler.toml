@@ -10,10 +10,3 @@ id = "5a73c4fca6b143f0a6e8b29dc270f337"
 name = "GAME_ROOMS"
 class_name = "GameRoom"
 script_name = "chessly-realtime"
-
-[observability]
-enabled = true
-
-[observability.logs]
-enabled = true
-invocation_logs = true
