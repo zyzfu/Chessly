@@ -1,3 +1,4 @@
+
 import { Chess } from "chess.js";
 import "./style.css";
 
@@ -50,7 +51,7 @@ const words = {
     wins:"WINS",draw:"DRAW",stalemate:"DRAW · STALEMATE",
     waiting:"Waiting for your opponent to join…",
     connected:"Opponent connected.",
-    joined:"Joined as Black. Waiting for the match.",
+    joined:"Joined the lobby.",
     left:"You left the lobby.",fresh:"Fresh local board.",
     enterCode:"Enter a lobby code first.",
     copied:"Lobby code copied.",
@@ -64,7 +65,17 @@ const words = {
     joinChat:"Join a lobby to use chat.",
     promote:"Promote to q, r, b or n",
     voteYes:" wants to switch sides. Vote yes?",
-    say:"Say something…",turn:" to move"
+    say:"Say something…",turn:" to move",
+    voteTitle:"Who should play first?",
+    voteMe:"I want to play first",
+    voteOpponent:"My opponent should play first",
+    voteWaiting:"Waiting for both players to vote…",
+    voteDone:"Vote submitted. Waiting for your opponent.",
+    countdown:"The match starts in",
+    seconds:"seconds",
+    waitingStart:"Waiting for the first-player vote.",
+    firstYou:"You play White.",
+    firstOpponent:"Your opponent plays White."
   },
   pl:{
     top:"BEZ KONTA · TYLKO SZACHY",
@@ -78,32 +89,25 @@ const words = {
     description:"Utwórz prywatny pokój lub wpisz kod od znajomego.",
     create:"Utwórz pokój",join:"Dołącz",room:"KOD POKOJU",
     noaccount:"Nie potrzebujesz konta ani profilu.",
-    yourcode:"TWÓJ KOD POKOJU",
-    copy:"Kopiuj kod zaproszenia",
-    swap:"Głosuj za zamianą stron",
-    leave:"Opuść pokój",
-    personalize:"PERSONALIZACJA",
-    settings:"Ustawienia",
+    yourcode:"TWÓJ KOD POKOJU",copy:"Kopiuj kod zaproszenia",
+    swap:"Głosuj za zamianą stron",leave:"Opuść pokój",
+    personalize:"PERSONALIZACJA",settings:"Ustawienia",
     boardsettings:"Ustawienia planszy",
-    language:"Język",
-    colors:"Kolory planszy",
+    language:"Język",colors:"Kolory planszy",
     pieces:"Styl figur",
     note:"Ustawienia wyglądu są zapisywane na tym urządzeniu.",
-    controls:"STEROWANIE GRĄ",
-    newgame:"Nowa gra lokalna",
+    controls:"STEROWANIE GRĄ",newgame:"Nowa gra lokalna",
     footer:"Graj uczciwie. Myśl strategicznie.",
     white:"Białe",black:"Czarne",
     whiteTurn:"RUCH BIAŁYCH",blackTurn:"RUCH CZARNYCH",
     local:"GRA LOKALNA",yourmove:"Twój ruch",
     opponentmove:"Ruch przeciwnika",check:"Szach",
     gameover:"KONIEC GRY",checkmate:"MAT",
-    wins:"WYGRYWAJĄ",draw:"REMIS",
-    stalemate:"REMIS · PAT",
+    wins:"WYGRYWAJĄ",draw:"REMIS",stalemate:"REMIS · PAT",
     waiting:"Oczekiwanie na przeciwnika…",
     connected:"Przeciwnik połączony.",
-    joined:"Dołączono jako czarne. Oczekiwanie na rozpoczęcie.",
-    left:"Opuszczono pokój.",
-    fresh:"Rozpoczęto nową grę lokalną.",
+    joined:"Dołączono do pokoju.",
+    left:"Opuszczono pokój.",fresh:"Rozpoczęto nową grę lokalną.",
     enterCode:"Najpierw wpisz kod pokoju.",
     copied:"Skopiowano kod pokoju.",
     copyUnavailable:"Kopiowanie niedostępne. Twój kod to ",
@@ -111,12 +115,22 @@ const words = {
     reconnecting:"Ponowne łączenie z grą…",
     switchApproved:"Obaj gracze zaakceptowali zamianę stron.",
     switchProgress:"Trwa głosowanie nad zamianą stron.",
-    switchRequest:"Wysłano prośbę o zamianę stron. Oczekiwanie na głos przeciwnika.",
+    switchRequest:"Wysłano prośbę o zamianę stron.",
     notLegal:"Ten ruch jest niedozwolony.",
     joinChat:"Dołącz do pokoju, aby korzystać z czatu.",
     promote:"Wybierz promocję: q, r, b lub n",
     voteYes:" chce zamienić się stronami. Akceptujesz?",
-    say:"Napisz wiadomość…",turn:" ma ruch"
+    say:"Napisz wiadomość…",turn:" ma ruch",
+    voteTitle:"Kto powinien rozpocząć?",
+    voteMe:"Chcę grać białymi",
+    voteOpponent:"Przeciwnik powinien rozpocząć",
+    voteWaiting:"Oczekiwanie na głosy obu graczy…",
+    voteDone:"Głos oddany. Oczekiwanie na przeciwnika.",
+    countdown:"Partia rozpocznie się za",
+    seconds:"sekund",
+    waitingStart:"Oczekiwanie na głosowanie.",
+    firstYou:"Grasz białymi.",
+    firstOpponent:"Przeciwnik gra białymi."
   }
 };
 
@@ -128,12 +142,26 @@ const glyphs = {
   b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"}
 };
 
-let chess = new Chess(), code = "", color = "w", online = false;
-let selected = null, legal = [], socket = null, reconnectTimer = null, busy = false;
+let chess = new Chess();
+let code = "";
+let color = "w";
+let online = false;
+let selected = null;
+let legal = [];
+let socket = null;
+let reconnectTimer = null;
+let countdownTimer = null;
+let busy = false;
 let theme = localStorage.getItem("chessly-theme") || "midnight";
 let pieceStyle = localStorage.getItem("chessly-piece-style") || "classic";
-let boardFlip = false, lastUpdated = 0, lastSwapVersion = 0;
-let lastSwapRequest = 0, chatItems = [], chatOpen = true;
+let boardFlip = false;
+let lastUpdated = 0;
+let lastRevision = -1;
+let lastSwapVersion = 0;
+let lastSwapRequest = 0;
+let chatItems = [];
+let chatOpen = true;
+let currentGame = null;
 
 const playerId = (() => {
   let id = sessionStorage.getItem("chessly-player");
@@ -162,19 +190,13 @@ function applyTheme() {
   localStorage.setItem("chessly-theme", theme);
 }
 
-/* Remove any old Undo Move controls */
 function removeUndoControls() {
   document.querySelectorAll("button, a, input[type='button']").forEach(node => {
     const text = (node.textContent || node.value || "").trim().toLowerCase();
-    if (
-      text === "undo" ||
-      text === "undo move" ||
-      text === "undo last move" ||
-      text === "cofnij ruch" ||
-      text === "cofnij"
-    ) {
-      node.remove();
-    }
+    if ([
+      "undo", "undo move", "undo last move",
+      "cofnij ruch", "cofnij"
+    ].includes(text)) node.remove();
   });
 }
 
@@ -184,7 +206,7 @@ function applyLanguage() {
     ".eyebrow":"eyebrow",
     ".hero p":"intro",
     ".board-head .tiny":"current",
-    "#chatToggle":"hide",
+    "#chatToggle":chatOpen ? "hide" : "show",
     ".panel-top .tiny":"multiplayer",
     "#paneltitle":"find",
     "#paneldesc":"description",
@@ -210,20 +232,10 @@ function applyLanguage() {
   const h = document.querySelector(".hero h1");
   if (h) h.innerHTML = `${tr("headline")}<br><em>${tr("subheadline")}</em>`;
 
-  const languageLabel = document.querySelector("#languageLabel");
-  if (languageLabel) {
-    languageLabel.childNodes[0].textContent = tr("language");
-  }
-
   const labels = document.querySelectorAll("#settings label");
-
-  if (labels[1]) {
-    labels[1].childNodes[0].textContent = tr("colors");
-  }
-
-  if (labels[2]) {
-    labels[2].childNodes[0].textContent = tr("pieces");
-  }
+  if (labels[0]) labels[0].childNodes[0].textContent = tr("language");
+  if (labels[1]) labels[1].childNodes[0].textContent = tr("colors");
+  if (labels[2]) labels[2].childNodes[0].textContent = tr("pieces");
 
   const note = document.querySelector(".setting-note");
   if (note) note.textContent = tr("note");
@@ -237,6 +249,7 @@ function applyLanguage() {
   const lang = document.querySelector("#language");
   if (lang) lang.value = language;
 
+  renderVotePanel();
   removeUndoControls();
 }
 
@@ -261,6 +274,12 @@ function shell() {
             <strong id="status">Ready when you are</strong>
           </div>
           <button id="flip" class="icon-btn" title="Flip board">↻</button>
+        </div>
+
+        <div id="countdown" class="hidden" style="
+          text-align:center;padding:14px;margin:10px 0;
+          border-radius:12px;background:var(--dark);
+          color:white;font-size:20px;font-weight:700">
         </div>
 
         <div id="board" class="board style-classic"></div>
@@ -309,6 +328,16 @@ function shell() {
             <div class="sharecode" id="sharecode"></div>
             <button class="copy" id="copy">Copy invite code</button>
           </div>
+
+          <div id="firstVote" class="hidden" style="
+            margin:14px 0;padding:14px;border:1px solid var(--dark);
+            border-radius:12px">
+            <strong id="voteTitle"></strong>
+            <p id="voteStatus" class="muted"></p>
+            <button id="voteMe" class="secondary full"></button>
+            <button id="voteOpponent" class="secondary full" style="margin-top:8px"></button>
+          </div>
+
           <button id="swap" class="secondary full">Vote to switch sides</button>
           <button id="leave" class="danger full">Leave lobby</button>
         </div>
@@ -324,7 +353,7 @@ function shell() {
         </div>
 
         <div id="settings" class="settings hidden">
-          <label id="languageLabel">Language
+          <label>Language
             <select id="language">
               <option value="en">English</option>
               <option value="pl">Polski</option>
@@ -347,10 +376,10 @@ function shell() {
   </main>`;
 
   document.querySelector("#theme").innerHTML =
-    Object.entries(themes).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("");
+    Object.entries(themes).map(([k,v]) => `<option value="${k}">${v.name}</option>`).join("");
 
   document.querySelector("#pieces").innerHTML =
-    Object.entries(pieceStyles).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("");
+    Object.entries(pieceStyles).map(([k,v]) => `<option value="${k}">${v.name}</option>`).join("");
 
   document.querySelector("#theme").value = theme;
   document.querySelector("#pieces").value = pieceStyle;
@@ -376,6 +405,7 @@ function shell() {
   };
 
   document.querySelector("#flip").onclick = () => {
+    if (online) return;
     boardFlip = !boardFlip;
     render();
   };
@@ -390,6 +420,8 @@ function shell() {
 
   document.querySelector("#leave").onclick = leaveLobby;
   document.querySelector("#swap").onclick = voteSwap;
+  document.querySelector("#voteMe").onclick = () => voteFirst("me");
+  document.querySelector("#voteOpponent").onclick = () => voteFirst("opponent");
 
   document.querySelector("#copy").onclick = async () => {
     try {
@@ -405,9 +437,12 @@ function shell() {
     online = false;
     code = "";
     color = "w";
+    currentGame = null;
     chess = new Chess();
     selected = null;
     legal = [];
+    busy = false;
+    boardFlip = false;
     showLobbyControls(false);
     message(tr("fresh"));
     render();
@@ -450,8 +485,15 @@ async function api(action, extra = {}) {
     headers:{"content-type":"application/json"},
     body:JSON.stringify({action, code, playerId, color, ...extra})
   });
+
   const d = await r.json();
-  if (!r.ok) throw Error(d.error || "Request failed");
+
+  if (!r.ok) {
+    const error = new Error(d.error || "Request failed");
+    error.data = d;
+    throw error;
+  }
+
   return d;
 }
 
@@ -461,14 +503,18 @@ async function createLobby() {
     code = d.code;
     color = "w";
     online = true;
+    currentGame = d.game;
     chess = new Chess(d.game.fen);
     lastUpdated = d.game.updated || 0;
+    lastRevision = d.game.revision ?? -1;
     lastSwapVersion = d.game.swapVersion || 0;
     chatItems = d.game.chat || [];
+    boardFlip = false;
     showLobbyControls(true);
     startPolling();
     render();
     renderChat();
+    receiveGame(d.game);
   } catch (e) {
     message(e.message);
   }
@@ -479,19 +525,24 @@ async function joinLobby(c) {
     message(tr("enterCode"));
     return;
   }
+
   try {
     const d = await api("join", {code:c, playerId});
     code = c;
-    color = d.color;
+    color = d.color || "b";
     online = true;
+    currentGame = d.game;
     chess = new Chess(d.game.fen);
     lastUpdated = d.game.updated || 0;
+    lastRevision = d.game.revision ?? -1;
     lastSwapVersion = d.game.swapVersion || 0;
     chatItems = d.game.chat || [];
+    boardFlip = color === "b";
     showLobbyControls(true);
     startPolling();
     render();
     renderChat();
+    receiveGame(d.game);
     message(tr("joined"));
   } catch (e) {
     message(e.message);
@@ -500,7 +551,10 @@ async function joinLobby(c) {
 
 function stopPolling() {
   if (reconnectTimer) clearTimeout(reconnectTimer);
+  if (countdownTimer) clearInterval(countdownTimer);
   reconnectTimer = null;
+  countdownTimer = null;
+
   if (socket) {
     socket.onclose = null;
     socket.close();
@@ -516,6 +570,7 @@ function startPolling() {
 
 function connectRealtime() {
   if (!online) return;
+
   socket = new WebSocket(
     `wss://chessly-realtime.dudzicwojciech19.workers.dev/?code=${encodeURIComponent(code)}&color=${color}`
   );
@@ -539,35 +594,69 @@ function connectRealtime() {
   socket.onclose = () => {
     if (online) {
       message(tr("reconnecting"));
-      reconnectTimer = setTimeout(connectRealtime, 900);
+      reconnectTimer = setTimeout(connectRealtime, 1200);
     }
   };
 }
 
 function receiveGame(g) {
-  if (!online) return;
+  if (!online || !g) return;
+
+  const incomingRevision = g.revision ?? -1;
+
+  if (
+    incomingRevision >= 0 &&
+    lastRevision >= 0 &&
+    incomingRevision < lastRevision
+  ) return;
+
+  if (
+    incomingRevision < 0 &&
+    (g.updated || 0) < lastUpdated
+  ) return;
+
+  currentGame = g;
+
+  if (g.playerColors?.[playerId]) {
+    color = g.playerColors[playerId];
+    boardFlip = color === "b";
+  }
 
   if (g.swapVersion !== undefined && g.swapVersion !== lastSwapVersion) {
-    color = opposite(color);
     lastSwapVersion = g.swapVersion;
     lastSwapRequest = 0;
     message(tr("switchApproved"));
   }
 
-  if (g.swapRequest && g.swapRequest.version !== lastSwapRequest && g.swapRequest.by !== color) {
+  if (
+    g.swapRequest &&
+    g.swapRequest.version !== lastSwapRequest &&
+    g.swapRequest.by !== color
+  ) {
     lastSwapRequest = g.swapRequest.version;
     const accepted = confirm(`${sideName(g.swapRequest.by)}${tr("voteYes")}`);
     api(accepted ? "voteSwap" : "declineSwap").catch(e => message(e.message));
   }
 
-  if (g.fen && g.fen !== chess.fen()) {
+  const shouldUpdateBoard =
+    g.fen &&
+    g.fen !== chess.fen() &&
+    (
+      incomingRevision < 0 ||
+      lastRevision < 0 ||
+      incomingRevision >= lastRevision
+    );
+
+  if (shouldUpdateBoard) {
     chess = new Chess(g.fen);
     selected = null;
     legal = [];
-    lastUpdated = g.updated || Date.now();
-    render();
     playSound(chess.isCheckmate() ? "mate" : chess.isCheck() ? "check" : "move");
+    render();
   }
+
+  lastUpdated = Math.max(lastUpdated, g.updated || 0);
+  if (incomingRevision >= 0) lastRevision = Math.max(lastRevision, incomingRevision);
 
   if (JSON.stringify(g.chat || []) !== JSON.stringify(chatItems)) {
     chatItems = g.chat || [];
@@ -583,17 +672,108 @@ function receiveGame(g) {
       : tr("swap");
   }
 
+  renderVotePanel();
+  updateCountdown();
+
   if (g.players < 2) message(tr("waiting"));
+  else if (!g.startAt) message(tr("voteWaiting"));
+  else if (Date.now() < g.startAt) message(tr("voteDone"));
   else if (votes.length) message(tr("switchProgress"));
   else message(chess.isGameOver() ? gameResult() : tr("connected"));
 }
 
+function renderVotePanel() {
+  const panel = document.querySelector("#firstVote");
+  if (!panel) return;
+
+  const g = currentGame;
+
+  if (!online || !g || g.players < 2 || g.startAt) {
+    panel.classList.add("hidden");
+    return;
+  }
+
+  panel.classList.remove("hidden");
+
+  const votes = g.firstVotes || {};
+  const myVote = votes[playerId];
+
+  document.querySelector("#voteTitle").textContent = tr("voteTitle");
+  document.querySelector("#voteStatus").textContent = myVote
+    ? tr("voteDone")
+    : `${Object.keys(votes).length}/2`;
+
+  const me = document.querySelector("#voteMe");
+  const opponent = document.querySelector("#voteOpponent");
+
+  me.textContent = tr("voteMe");
+  opponent.textContent = tr("voteOpponent");
+
+  me.disabled = !!myVote;
+  opponent.disabled = !!myVote;
+}
+
+async function voteFirst(vote) {
+  if (!online || !currentGame || currentGame.startAt) return;
+
+  try {
+    const d = await api("voteFirst", {vote});
+    receiveGame(d.game);
+  } catch (e) {
+    message(e.message);
+    await sync();
+  }
+}
+
+function updateCountdown() {
+  const box = document.querySelector("#countdown");
+  if (!box) return;
+
+  if (countdownTimer) {
+    clearInterval(countdownTimer);
+    countdownTimer = null;
+  }
+
+  const startAt = currentGame?.startAt;
+
+  if (!online || !startAt) {
+    box.classList.add("hidden");
+    return;
+  }
+
+  box.classList.remove("hidden");
+
+  const update = () => {
+    const remaining = Math.max(0, Math.ceil((startAt - Date.now()) / 1000));
+
+    if (remaining > 0) {
+      box.textContent = `${tr("countdown")} ${remaining} ${tr("seconds")}`;
+    } else {
+      box.textContent = language === "pl" ? "START!" : "START!";
+      if (countdownTimer) clearInterval(countdownTimer);
+      countdownTimer = null;
+      sync();
+    }
+  };
+
+  update();
+
+  if (Date.now() < startAt) {
+    countdownTimer = setInterval(update, 200);
+  }
+}
+
 async function sync() {
   if (!online) return;
+
   try {
-    const r = await fetch(`/api/lobby?code=${encodeURIComponent(code)}`, {cache:"no-store"});
+    const r = await fetch(`/api/lobby?code=${encodeURIComponent(code)}`, {
+      cache:"no-store"
+    });
+
     const d = await r.json();
     if (!r.ok) throw Error(d.error || "Lobby sync failed");
+
     receiveGame(d.game);
   } catch (e) {
     message(e.message);
@@ -603,33 +783,35 @@ async function sync() {
 
 function render() {
   applyTheme();
+
   const board = document.querySelector("#board");
   if (!board) return;
-
-  const previous = {};
-  board.querySelectorAll(".square").forEach(s => {
-    const piece = s.querySelector(".piece");
-    if (piece) previous[s.dataset.square] = s.getBoundingClientRect();
-  });
 
   board.className = "board " + pieceStyles[pieceStyle].className;
   board.innerHTML = "";
 
-  const rows = boardFlip ? [7,6,5,4,3,2,1,0] : [0,1,2,3,4,5,6,7];
+  const rows = boardFlip
+    ? [7,6,5,4,3,2,1,0]
+    : [0,1,2,3,4,5,6,7];
 
   rows.forEach(r => {
-    const cols = boardFlip ? [7,6,5,4,3,2,1,0] : [0,1,2,3,4,5,6,7];
+    const cols = boardFlip
+      ? [7,6,5,4,3,2,1,0]
+      : [0,1,2,3,4,5,6,7];
 
     cols.forEach(c => {
       const sq = "abcdefgh"[c] + (8-r);
       const piece = chess.get(sq);
       const b = el("button", "square");
+
       b.type = "button";
       b.dataset.square = sq;
       b.classList.toggle("light", (r+c)%2 === 0);
       b.classList.toggle("selected", selected === sq);
 
-      const lm = chess.history({verbose:true}).at(-1);
+      const history = chess.history({verbose:true});
+      const lm = history.at(-1);
+
       if (lm && (lm.to === sq || lm.from === sq)) b.classList.add("last");
       if (legal.some(m => m.to === sq)) b.classList.add(piece ? "capture" : "target");
 
@@ -646,32 +828,18 @@ function render() {
     });
   });
 
+  const waitingForStart = online && (!currentGame?.startAt || Date.now() < currentGame.startAt);
+
   const status = chess.isGameOver()
     ? gameResult()
-    : online
-      ? (chess.turn() === color ? tr("yourmove") : tr("opponentmove"))
-      : (chess.isCheck() ? tr("check") : sideName(chess.turn()) + tr("turn"));
-
-  const last = chess.history({verbose:true}).at(-1);
-
-  if (last && previous[last.from]) {
-    const target = board.querySelector(`[data-square="${last.to}"] .piece`);
-    const destination = board.querySelector(`[data-square="${last.to}"]`);
-
-    if (target && destination) {
-      const a = previous[last.from];
-      const z = destination.getBoundingClientRect();
-      target.style.transition = "none";
-      target.style.transform = `translate(${a.left-z.left}px,${a.top-z.top}px)`;
-
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        target.style.transition = "transform .24s cubic-bezier(.2,.8,.2,1)";
-        target.style.transform = "translate(0,0)";
-      }));
-    }
-  }
+    : waitingForStart
+      ? tr("waitingStart")
+      : online
+        ? (chess.turn() === color ? tr("yourmove") : tr("opponentmove"))
+        : (chess.isCheck() ? tr("check") : sideName(chess.turn()) + tr("turn"));
 
   document.querySelector("#status").textContent = status;
+
   document.querySelector("#turn").textContent = chess.isGameOver()
     ? tr("gameover")
     : (chess.turn() === "w" ? tr("whiteTurn") : tr("blackTurn"));
@@ -679,6 +847,7 @@ function render() {
   document.querySelector("#roomtag").textContent = online ? `ROOM ${code}` : tr("local");
 
   const result = document.querySelector("#result");
+
   if (chess.isGameOver()) {
     result.textContent = gameResult();
     result.classList.remove("hidden");
@@ -694,6 +863,7 @@ function gameResult() {
     const winner = opposite(chess.turn());
     return `${tr("checkmate")} · ${sideName(winner).toUpperCase()} ${tr("wins")}`;
   }
+
   if (chess.isStalemate()) return tr("stalemate");
   if (chess.isDraw()) return tr("draw");
   return chess.isCheck() ? tr("check") : "";
@@ -701,12 +871,17 @@ function gameResult() {
 
 function tap(sq) {
   if (chess.isGameOver() || busy) return;
-  if (online && chess.turn() !== color) return;
+
+  if (online) {
+    if (!currentGame?.startAt || Date.now() < currentGame.startAt) return;
+    if (chess.turn() !== color) return;
+  }
 
   const p = chess.get(sq);
 
   if (selected) {
     const move = legal.find(m => m.to === sq);
+
     if (move) {
       makeMove(selected, sq);
       return;
@@ -736,25 +911,31 @@ async function makeMove(from, to) {
   }
 
   if (online) {
+    if (busy) return;
+
     const expectedFen = chess.fen();
+    busy = true;
+    selected = null;
+    legal = [];
+    render();
 
     try {
-      chess.move({from, to, promotion});
-      selected = null;
-      legal = [];
-      render();
+      const d = await api("move", {
+        from,
+        to,
+        promotion,
+        expectedFen
+      });
+
+      receiveGame(d.game);
       playSound(chess.isCheckmate() ? "mate" : chess.isCheck() ? "check" : "move");
-      busy = true;
-
-      const d = await api("move", {from, to, promotion, expectedFen});
-      lastUpdated = d.game.updated || Date.now();
-
-      if (d.game.fen !== chess.fen()) receiveGame(d.game);
     } catch (e) {
       message(e.message);
-      await sync();
+      if (e.data?.game) receiveGame(e.data.game);
+      else await sync();
     } finally {
       busy = false;
+      render();
     }
   } else {
     try {
@@ -763,7 +944,7 @@ async function makeMove(from, to) {
       legal = [];
       render();
       playSound(chess.isCheckmate() ? "mate" : chess.isCheck() ? "check" : "move");
-    } catch (e) {
+    } catch {
       message(tr("notLegal"));
     }
   }
@@ -790,10 +971,14 @@ async function leaveLobby() {
   online = false;
   code = "";
   color = "w";
+  currentGame = null;
   chess = new Chess();
   selected = null;
   legal = [];
   chatItems = [];
+  boardFlip = false;
+  busy = false;
+
   showLobbyControls(false);
   message(tr("left"));
   render();
@@ -810,8 +995,8 @@ async function sendChat(e) {
 
   const input = document.querySelector("#chatinput");
   const text = input.value.trim();
-  if (!text) return;
 
+  if (!text) return;
   input.value = "";
 
   try {
@@ -845,6 +1030,7 @@ let audioCtx;
 function playSound(kind) {
   try {
     audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+
     if (audioCtx.state === "suspended") audioCtx.resume();
 
     const now = audioCtx.currentTime;
@@ -855,13 +1041,16 @@ function playSound(kind) {
     notes.forEach((f,i) => {
       const o = audioCtx.createOscillator();
       const g = audioCtx.createGain();
+
       o.type = kind === "move" ? "triangle" : "sine";
       o.frequency.value = f;
       o.connect(g);
       g.connect(audioCtx.destination);
+
       g.gain.setValueAtTime(.0001, now+i*.09);
       g.gain.exponentialRampToValueAtTime(kind === "move" ? .045 : .06, now+i*.09+.015);
       g.gain.exponentialRampToValueAtTime(.0001, now+i*.09+.16);
+
       o.start(now+i*.09);
       o.stop(now+i*.09+.18);
     });
@@ -875,7 +1064,6 @@ render();
 renderChat();
 removeUndoControls();
 
-/* Also catch Undo buttons inserted later by other interface code */
 const undoObserver = new MutationObserver(removeUndoControls);
 undoObserver.observe(app, {childList:true, subtree:true});
 
