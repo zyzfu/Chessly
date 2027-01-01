@@ -22,38 +22,52 @@ const pieceStyles = {
 
 const words = {
   en:{
-    brand:"CHESSLY",top:"NO ACCOUNTS · JUST CHESS",eyebrow:"THE BOARD IS YOURS",
-    headline:"One board",subheadline:"two minds",intro:"Make a room. Send the code. Play.",
-    current:"CURRENT MATCH",ready:"Ready when you are",chat:"Lobby chat",
-    hide:"Hide",show:"Show",send:"Send",multiplayer:"MULTIPLAYER",
-    find:"Find your opponent",description:"Create a private room or enter a code from a friend.",
+    top:"NO ACCOUNTS · JUST CHESS",
+    eyebrow:"THE BOARD IS YOURS",
+    headline:"One board",subheadline:"two minds",
+    intro:"Make a room. Send the code. Play.",
+    current:"CURRENT MATCH",ready:"Ready when you are",
+    chat:"Lobby chat",hide:"Hide",show:"Show",send:"Send",
+    multiplayer:"MULTIPLAYER",
+    find:"Find your opponent",
+    description:"Create a private room or enter a code from a friend.",
     create:"Create a lobby",join:"Join",room:"ROOM CODE",
-    noaccount:"No account or profile needed.",yourcode:"YOUR ROOM CODE",
-    copy:"Copy invite code",swap:"Vote to switch sides",leave:"Leave lobby",
-    personalize:"PERSONALIZE",settings:"Settings",boardsettings:"Board settings",
-    colors:"Board colors",pieces:"Piece style",
+    noaccount:"No account or profile needed.",
+    yourcode:"YOUR ROOM CODE",copy:"Copy invite code",
+    swap:"Vote to switch sides",leave:"Leave lobby",
+    personalize:"PERSONALIZE",settings:"Settings",
+    boardsettings:"Board settings",
+    language:"Language",colors:"Board colors",
+    pieces:"Piece style",
     note:"Your visual settings are saved on this device.",
-    controls:"GAME CONTROLS",newgame:"New local game",footer:"Play fair. Think sharp.",
-    white:"White",black:"Black",whiteTurn:"WHITE TO MOVE",
-    blackTurn:"BLACK TO MOVE",local:"LOCAL BOARD",yourmove:"Your move",
-    opponentmove:"Opponent's move",check:"Check",gameover:"GAME OVER",
-    checkmate:"CHECKMATE",wins:"WINS",draw:"DRAW",
-    stalemate:"DRAW · STALEMATE",waiting:"Waiting for your opponent to join…",
-    connected:"Opponent connected.",joined:"Joined as Black. Waiting for the match.",
+    controls:"GAME CONTROLS",newgame:"New local game",
+    footer:"Play fair. Think sharp.",
+    white:"White",black:"Black",
+    whiteTurn:"WHITE TO MOVE",blackTurn:"BLACK TO MOVE",
+    local:"LOCAL BOARD",yourmove:"Your move",
+    opponentmove:"Opponent's move",check:"Check",
+    gameover:"GAME OVER",checkmate:"CHECKMATE",
+    wins:"WINS",draw:"DRAW",stalemate:"DRAW · STALEMATE",
+    waiting:"Waiting for your opponent to join…",
+    connected:"Opponent connected.",
+    joined:"Joined as Black. Waiting for the match.",
     left:"You left the lobby.",fresh:"Fresh local board.",
-    enterCode:"Enter a lobby code first.",copied:"Lobby code copied.",
+    enterCode:"Enter a lobby code first.",
+    copied:"Lobby code copied.",
     copyUnavailable:"Copy unavailable. Your code is ",
-    live:"Live connection established.",reconnecting:"Reconnecting to live game…",
+    live:"Live connection established.",
+    reconnecting:"Reconnecting to live game…",
     switchApproved:"Both players approved. Your sides have switched.",
     switchProgress:"Side switch vote in progress.",
     switchRequest:"Switch request sent. Waiting for the other player's vote.",
-    notLegal:"That move isn't legal.",joinChat:"Join a lobby to use chat.",
+    notLegal:"That move isn't legal.",
+    joinChat:"Join a lobby to use chat.",
     promote:"Promote to q, r, b or n",
     voteYes:" wants to switch sides. Vote yes?",
     say:"Say something…",turn:" to move"
   },
   pl:{
-    brand:"CHESSLY",top:"BEZ KONTA · TYLKO SZACHY",
+    top:"BEZ KONTA · TYLKO SZACHY",
     eyebrow:"PLANSZA NALEŻY DO CIEBIE",
     headline:"Jedna plansza",subheadline:"dwa umysły",
     intro:"Utwórz pokój. Wyślij kod. Graj.",
@@ -67,18 +81,24 @@ const words = {
     yourcode:"TWÓJ KOD POKOJU",
     copy:"Kopiuj kod zaproszenia",
     swap:"Głosuj za zamianą stron",
-    leave:"Opuść pokój",personalize:"PERSONALIZACJA",
-    settings:"Ustawienia",boardsettings:"Ustawienia planszy",
-    colors:"Kolory planszy",pieces:"Styl figur",
+    leave:"Opuść pokój",
+    personalize:"PERSONALIZACJA",
+    settings:"Ustawienia",
+    boardsettings:"Ustawienia planszy",
+    language:"Język",
+    colors:"Kolory planszy",
+    pieces:"Styl figur",
     note:"Ustawienia wyglądu są zapisywane na tym urządzeniu.",
-    controls:"STEROWANIE GRĄ",newgame:"Nowa gra lokalna",
+    controls:"STEROWANIE GRĄ",
+    newgame:"Nowa gra lokalna",
     footer:"Graj uczciwie. Myśl strategicznie.",
     white:"Białe",black:"Czarne",
     whiteTurn:"RUCH BIAŁYCH",blackTurn:"RUCH CZARNYCH",
     local:"GRA LOKALNA",yourmove:"Twój ruch",
     opponentmove:"Ruch przeciwnika",check:"Szach",
-    gameover:"KONIEC GRY",checkmate:"MAT",wins:"WYGRYWAJĄ",
-    draw:"REMIS",stalemate:"REMIS · PAT",
+    gameover:"KONIEC GRY",checkmate:"MAT",
+    wins:"WYGRYWAJĄ",draw:"REMIS",
+    stalemate:"REMIS · PAT",
     waiting:"Oczekiwanie na przeciwnika…",
     connected:"Przeciwnik połączony.",
     joined:"Dołączono jako czarne. Oczekiwanie na rozpoczęcie.",
@@ -142,19 +162,43 @@ function applyTheme() {
   localStorage.setItem("chessly-theme", theme);
 }
 
+/* Remove any old Undo Move controls */
+function removeUndoControls() {
+  document.querySelectorAll("button, a, input[type='button']").forEach(node => {
+    const text = (node.textContent || node.value || "").trim().toLowerCase();
+    if (
+      text === "undo" ||
+      text === "undo move" ||
+      text === "undo last move" ||
+      text === "cofnij ruch" ||
+      text === "cofnij"
+    ) {
+      node.remove();
+    }
+  });
+}
+
 function applyLanguage() {
   const map = {
-    ".topnote":"top",".eyebrow":"eyebrow",
-    ".hero h1 em":"subheadline",".hero p":"intro",
-    ".board-head .tiny":"current","#status":"ready",
-    ".chat-head strong":"chat","#chatToggle":"hide",
-    "#chatform button":"send",".panel-top .tiny":"multiplayer",
-    "#paneltitle":"find","#paneldesc":"description",
-    "#create":"create","#join":"join","#lobbymsg":"noaccount",
-    ".share .tiny":"yourcode","#copy":"copy","#swap":"swap",
-    "#leave":"leave",".settings-head .tiny":"personalize",
+    ".topnote":"top",
+    ".eyebrow":"eyebrow",
+    ".hero p":"intro",
+    ".board-head .tiny":"current",
+    "#chatToggle":"hide",
+    ".panel-top .tiny":"multiplayer",
+    "#paneltitle":"find",
+    "#paneldesc":"description",
+    "#create":"create",
+    "#join":"join",
+    "#lobbymsg":"noaccount",
+    ".share .tiny":"yourcode",
+    "#copy":"copy",
+    "#swap":"swap",
+    "#leave":"leave",
+    ".settings-head .tiny":"personalize",
     ".settings-head strong":"boardsettings",
-    "#settingsToggle":"settings",".controls #newgame":"newgame",
+    "#settingsToggle":"settings",
+    ".controls #newgame":"newgame",
     "footer span:last-child":"footer"
   };
 
@@ -166,9 +210,20 @@ function applyLanguage() {
   const h = document.querySelector(".hero h1");
   if (h) h.innerHTML = `${tr("headline")}<br><em>${tr("subheadline")}</em>`;
 
+  const languageLabel = document.querySelector("#languageLabel");
+  if (languageLabel) {
+    languageLabel.childNodes[0].textContent = tr("language");
+  }
+
   const labels = document.querySelectorAll("#settings label");
-  if (labels[0]) labels[0].childNodes[0].textContent = tr("colors");
-  if (labels[1]) labels[1].childNodes[0].textContent = tr("pieces");
+
+  if (labels[1]) {
+    labels[1].childNodes[0].textContent = tr("colors");
+  }
+
+  if (labels[2]) {
+    labels[2].childNodes[0].textContent = tr("pieces");
+  }
 
   const note = document.querySelector(".setting-note");
   if (note) note.textContent = tr("note");
@@ -181,6 +236,8 @@ function applyLanguage() {
 
   const lang = document.querySelector("#language");
   if (lang) lang.value = language;
+
+  removeUndoControls();
 }
 
 function shell() {
@@ -267,7 +324,7 @@ function shell() {
         </div>
 
         <div id="settings" class="settings hidden">
-          <label>Language
+          <label id="languageLabel">Language
             <select id="language">
               <option value="en">English</option>
               <option value="pl">Polski</option>
@@ -628,6 +685,8 @@ function render() {
   } else {
     result.classList.add("hidden");
   }
+
+  removeUndoControls();
 }
 
 function gameResult() {
@@ -814,5 +873,10 @@ applyTheme();
 showLobbyControls(false);
 render();
 renderChat();
+removeUndoControls();
+
+/* Also catch Undo buttons inserted later by other interface code */
+const undoObserver = new MutationObserver(removeUndoControls);
+undoObserver.observe(app, {childList:true, subtree:true});
 
 window.addEventListener("beforeunload", () => stopPolling());
