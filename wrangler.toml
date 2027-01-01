@@ -4,4 +4,4 @@ pages_build_output_dir = "./dist"
 
 [[kv_namespaces]]
 binding = "GAMES"
-id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+id = "5a73c4fca6b143f0a6e8b29dc270f337"
